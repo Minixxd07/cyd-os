@@ -1,0 +1,119 @@
+name: Build CYD-OS firmware
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cyd-os
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-${{ hashFiles('cyd-os/platformio.ini') }}
+          restore-keys: pio-
+
+      - name: Install PlatformIO and esptool
+        run: pip install platformio "esptool==4.8.1"
+
+      - name: Build (ILI9341 + ST7789)
+        run: pio run -e cyd_ili9341 -e cyd_st7789
+
+      - name: Merge into single flashable images + manifests
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          VERSION="$(git describe --tags --always)"
+          BOOT_APP0="$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -n1)"
+          echo "boot_app0: $BOOT_APP0"
+
+          merge() {
+            B=".pio/build/$1"
+            esptool.py --chip esp32 merge_bin -o "dist/$2" \
+              --flash_mode dio --flash_freq 40m --flash_size 4MB \
+              0x1000  "$B/bootloader.bin" \
+              0x8000  "$B/partitions.bin" \
+              0xe000  "$BOOT_APP0" \
+              0x10000 "$B/firmware.bin"
+          }
+          merge cyd_ili9341 firmware.bin
+          merge cyd_st7789  firmware-st7789.bin
+
+          manifest() {
+            cat > "dist/$1" <<EOF
+          {
+            "name": "$3",
+            "version": "$VERSION",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32",
+                "parts": [ { "path": "$2", "offset": 0 } ]
+              }
+            ]
+          }
+          EOF
+          }
+          manifest manifest.json        firmware.bin        "CYD-OS (ILI9341)"
+          manifest manifest-st7789.json firmware-st7789.bin "CYD-OS (ST7789)"
+
+          cp index.html dist/index.html
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyd-os-firmware
+          path: cyd-os/dist/
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: cyd-os/dist
+
+      - name: Publish release (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            cyd-os/dist/firmware.bin
+            cyd-os/dist/firmware-st7789.bin
+            cyd-os/dist/manifest.json
+            cyd-os/dist/manifest-st7789.json
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
