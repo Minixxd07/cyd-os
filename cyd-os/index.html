@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CYD-OS Web Flasher</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #0a0e1a; color: #e8edf8; }
+    main { max-width: 640px; margin: 0 auto; padding: 32px 20px; }
+    h1 { margin: 0 0 4px; color: #46a0ff; }
+    p.sub { margin: 0 0 24px; color: #8b95ab; }
+    .card { background: #18203a; border: 1px solid #26324f; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    label { display: block; padding: 8px 0; cursor: pointer; }
+    label small { display: block; color: #8b95ab; margin-left: 26px; }
+    esp-web-install-button button {
+      background: #2d6ee1; color: #fff; border: 0; border-radius: 10px;
+      padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    ol, ul { padding-left: 20px; }
+    code { background: #05070e; padding: 1px 6px; border-radius: 4px; }
+    .warn { color: #ffaa28; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>CYD-OS Web Flasher</h1>
+  <p class="sub">Mini OS dla Cheap Yellow Display (ESP32-2432S028) – Bluetooth LE, Wi-Fi, panel WWW, karta SD.</p>
+
+  <div class="card">
+    <strong>1. Wybierz wariant ekranu</strong>
+    <label><input type="radio" name="v" value="manifest.json" checked>
+      ILI9341 – klasyczne CYD (1× micro-USB)
+      <small>Wersja domyślna, najpopularniejsza.</small></label>
+    <label><input type="radio" name="v" value="manifest-st7789.json">
+      ST7789 – nowsze CYD (USB-C / 2× USB)
+      <small>Wybierz, jeśli wersja ILI9341 daje biały lub zakłócony ekran.</small></label>
+  </div>
+
+  <div class="card">
+    <strong>2. Podłącz płytkę kablem USB i wgraj</strong><br><br>
+    <esp-web-install-button id="btn" manifest="manifest.json">
+      <span slot="unsupported" class="warn">Ta przeglądarka nie obsługuje Web Serial. Użyj Chrome, Edge lub Opery na komputerze.</span>
+      <span slot="not-allowed" class="warn">Web flasher wymaga połączenia HTTPS (GitHub Pages).</span>
+    </esp-web-install-button>
+  </div>
+
+  <div class="card">
+    <strong>Po wgraniu</strong>
+    <ul>
+      <li>Bluetooth: urządzenie widoczne jako <code>CYD-OS</code> (Nordic UART) – aplikacja „Serial Bluetooth Terminal” (tryb BLE) lub nRF Connect.</li>
+      <li>Wi-Fi: sieć <code>CYD-OS</code>, hasło <code>cyd12345</code>, panel: <code>http://192.168.4.1</code> (login <code>admin</code>, hasło <code>cyd</code>).</li>
+      <li>UART: 115200 baud, wpisz <code>help</code>.</li>
+      <li>Jeśli kolory wyglądają jak negatyw: Settings → Invert colors.</li>
+    </ul>
+    <p>Jeśli płytka nie wchodzi w tryb flashowania, przytrzymaj przycisk <code>BOOT</code> i naciśnij <code>RESET</code>.</p>
+  </div>
+</main>
+<script>
+  document.querySelectorAll('input[name=v]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      document.getElementById('btn').setAttribute('manifest', r.value);
+    });
+  });
+</script>
+</body>
+</html>
